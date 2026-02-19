@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Login</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    body {
+      background: linear-gradient(135deg, #FF5722 0%, #ff8a65 50%, #FFC107 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .auth-wrapper {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .auth-brand {
+      text-align: center;
+      margin-bottom: 2rem;
+      color: white;
+    }
+
+    .auth-brand .logo {
+      font-size: 3rem;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    .auth-brand h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .auth-brand p {
+      opacity: 0.85;
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    .auth-card {
+      background: white;
+      border-radius: 20px;
+      padding: 2.5rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .auth-tabs {
+      display: flex;
+      border-radius: 10px;
+      background: var(--light-grey);
+      padding: 4px;
+      margin-bottom: 2rem;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: var(--grey);
+      transition: var(--transition);
+    }
+
+    .auth-tab.active {
+      background: var(--primary);
+      color: white;
+    }
+
+    .auth-panel { display: none; }
+    .auth-panel.active { display: block; }
+
+    .role-select {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .role-option {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 0.8rem;
+    }
+
+    .role-option .role-icon { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+    .role-option.selected   { border-color: var(--primary); background: #fff3e0; color: var(--primary); font-weight: 600; }
+    .role-option:hover:not(.selected) { border-color: #ccc; background: var(--light-grey); }
+
+    .error-msg {
+      background: #fce4ec;
+      color: #c62828;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .error-msg.show { display: block; }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="auth-wrapper">
+  <div class="auth-brand">
+    <span class="logo">🍕</span>
+    <h1>QuickMeal</h1>
+    <p>Fast food. Faster delivery.</p>
+  </div>
+
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Login</button>
+      <button class="auth-tab"        onclick="switchTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- ── LOGIN ── -->
+    <div id="panel-login" class="auth-panel active">
+      <div id="login-error" class="error-msg"></div>
+
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="login-email" placeholder="alice@food.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" />
+      </div>
+      <button class="btn-primary-qm" style="width:100%;justify-content:center;padding:12px;" onclick="doLogin()">
+        Login →
+      </button>
+
+      <div style="margin-top:1.5rem;padding:1rem;background:var(--light-grey);border-radius:10px;font-size:0.8rem;">
+        <strong>Quick test accounts:</strong><br/>
+        admin@food.com / admin123<br/>
+        alice@food.com / alice123 (customer)<br/>
+        pizza@food.com / pizza123 (restaurant)<br/>
+        dan@food.com / dan123 (delivery)<br/>
+        sam@food.com / sam123 (care)
+      </div>
+    </div>
+
+    <!-- ── SIGN UP ── -->
+    <div id="panel-signup" class="auth-panel">
+      <div id="signup-error" class="error-msg"></div>
+
+      <div class="form-group">
+        <label>Select Your Role</label>
+        <div class="role-select">
+          <div class="role-option" data-role="customer" onclick="selectRole(this)">
+            <span class="role-icon">🛒</span>Customer
+          </div>
+          <div class="role-option" data-role="restaurant" onclick="selectRole(this)">
+            <span class="role-icon">🍽️</span>Restaurant
+          </div>
+          <div class="role-option" data-role="delivery" onclick="selectRole(this)">
+            <span class="role-icon">🚴</span>Delivery
+          </div>
+          <div class="role-option" data-role="care" onclick="selectRole(this)">
+            <span class="role-icon">🎧</span>Care
+          </div>
+          <div class="role-option" data-role="admin" onclick="selectRole(this)">
+            <span class="role-icon">🛡️</span>Admin
+          </div>
+        </div>
+        <input type="hidden" id="signup-role" />
+      </div>
+
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signup-name" placeholder="John Doe" />
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="signup-email" placeholder="john@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="Choose a password" />
+      </div>
+      <div class="form-group">
+        <label>Phone (optional)</label>
+        <input type="text" id="signup-phone" placeholder="9876543210" />
+      </div>
+      <div class="form-group">
+        <label>PIN Code <span id="pin-required-note" style="color:var(--danger);font-size:0.8rem;display:none;">* required for delivery</span></label>
+        <input type="text" id="signup-pin" placeholder="e.g. 110001" />
+      </div>
+
+      <button class="btn-primary-qm" style="width:100%;justify-content:center;padding:12px;" onclick="doSignup()">
+        Create Account →
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  // Redirect if already logged in
+  const _sess = getSession();
+  if (_sess) redirectByRole(_sess.role);
+
+  function switchTab(tab) {
+    document.querySelectorAll(".auth-tab").forEach((b, i) => {
+      b.classList.toggle("active", (tab === "login" ? i === 0 : i === 1));
+    });
+    document.getElementById("panel-login").classList.toggle("active", tab === "login");
+    document.getElementById("panel-signup").classList.toggle("active", tab === "signup");
+  }
+
+  function selectRole(el) {
+    document.querySelectorAll(".role-option").forEach(o => o.classList.remove("selected"));
+    el.classList.add("selected");
+    document.getElementById("signup-role").value = el.dataset.role;
+
+    // Show pin required note for delivery
+    const note = document.getElementById("pin-required-note");
+    note.style.display = el.dataset.role === "delivery" ? "inline" : "none";
+  }
+
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.add("show");
+  }
+
+  function hideError(id) {
+    document.getElementById(id).classList.remove("show");
+  }
+
+  async function doLogin() {
+    hideError("login-error");
+    const email    = document.getElementById("login-email").value.trim();
+    const password = document.getElementById("login-password").value;
+
+    if (!email || !password) {
+      showError("login-error", "Please enter email and password.");
+      return;
+    }
+
+    try {
+      const res = await apiLogin(email, password);
+      // Save user_id for X-User-Id header auth
+      saveSession({ user_id: res.user_id, role: res.role, name: res.name, email: res.email });
+      showToast("Welcome back, " + res.name + "!");
+      setTimeout(() => redirectByRole(res.role), 600);
+    } catch (e) {
+      showError("login-error", e.message);
+    }
+  }
+
+  async function doSignup() {
+    hideError("signup-error");
+    const role     = document.getElementById("signup-role").value;
+    const name     = document.getElementById("signup-name").value.trim();
+    const email    = document.getElementById("signup-email").value.trim();
+    const password = document.getElementById("signup-password").value;
+    const phone    = document.getElementById("signup-phone").value.trim();
+    const pin_code = document.getElementById("signup-pin").value.trim();
+
+    if (!role)     return showError("signup-error", "Please select a role.");
+    if (!name)     return showError("signup-error", "Name is required.");
+    if (!email)    return showError("signup-error", "Email is required.");
+    if (!password) return showError("signup-error", "Password is required.");
+
+    try {
+      await apiSignup({ name, email, password, role, phone: phone || null, pin_code: pin_code || null });
+      showToast("Account created! Logging you in...");
+      // Auto-login
+      const res = await apiLogin(email, password);
+      saveSession({ user_id: res.user_id, role: res.role, name: res.name, email: res.email });
+      setTimeout(() => redirectByRole(res.role), 800);
+    } catch (e) {
+      showError("signup-error", e.message);
+    }
+  }
+
+  // Allow enter key on login
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      const activePanel = document.querySelector(".auth-panel.active").id;
+      if (activePanel === "panel-login") doLogin();
+      else doSignup();
+    }
+  });
+</script>
+</body>
+</html>

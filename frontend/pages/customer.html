@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Customer</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .customer-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .customer-layout { grid-template-columns: 1fr; }
+      .cart-sidebar { position: static; }
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 1rem;
+      padding: 0;
+    }
+
+    .back-btn:hover { text-decoration: underline; }
+
+    .qty-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--light-grey);
+      border-radius: 8px;
+      padding: 4px 8px;
+      width: fit-content;
+    }
+
+    .qty-btn {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--primary);
+      transition: var(--transition);
+    }
+
+    .qty-btn:hover { background: var(--primary); color: white; }
+    .qty-value { font-weight: 600; min-width: 20px; text-align: center; }
+
+    .checkout-form { margin-top: 1rem; }
+
+    .payment-options {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .payment-opt {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: var(--transition);
+    }
+
+    .payment-opt.selected { border-color: var(--primary); background: #fff3e0; color: var(--primary); }
+
+    .offer-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .offer-row input { flex: 1; }
+
+    .cart-empty-msg {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--grey);
+      font-size: 0.9rem;
+    }
+
+    #view-restaurants, #view-menu, #view-orders, #view-complaints { display: none; }
+    #view-restaurants.active, #view-menu.active, #view-orders.active, #view-complaints.active { display: block; }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<!-- Navbar -->
+<nav class="qm-navbar">
+  <div class="brand">🍕 <span>QuickMeal</span></div>
+  <div class="nav-right">
+    <span class="user-info">Hello, <strong id="nav-name">...</strong></span>
+    <button class="btn-outline-qm btn-sm" onclick="doLogout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page-container">
+
+  <!-- Tabs -->
+  <div class="qm-tabs">
+    <button class="qm-tab-btn active" onclick="showTab('restaurants')">🏪 Restaurants</button>
+    <button class="qm-tab-btn"        onclick="showTab('orders')">📦 My Orders</button>
+    <button class="qm-tab-btn"        onclick="showTab('complaints')">📢 Complaints</button>
+  </div>
+
+  <!-- ── RESTAURANTS VIEW ── -->
+  <div id="view-restaurants" class="active">
+    <div class="customer-layout">
+      <div>
+        <!-- Restaurant list / Menu -->
+        <div id="restaurant-list-section">
+          <div class="page-header">
+            <h1>🏪 Restaurants Near You</h1>
+            <p>Click a restaurant to browse its menu</p>
+          </div>
+          <div id="restaurant-grid" class="grid-3">
+            <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading restaurants...</p></div>
+          </div>
+        </div>
+
+        <div id="menu-section" style="display:none;">
+          <button class="back-btn" onclick="backToRestaurants()">← Back to Restaurants</button>
+          <div class="page-header">
+            <h1 id="menu-restaurant-name">Menu</h1>
+            <p>Add items to your cart</p>
+          </div>
+          <div id="menu-grid" class="grid-3">
+            <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading menu...</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cart Sidebar -->
+      <div class="cart-sidebar">
+        <h3 style="font-weight:700;margin-bottom:1rem;">🛒 Your Cart</h3>
+        <div id="cart-items-container">
+          <div class="cart-empty-msg">Your cart is empty</div>
+        </div>
+
+        <div id="checkout-section" style="display:none;" class="checkout-form">
+          <div class="cart-total">
+            <span>Subtotal</span>
+            <span id="cart-subtotal">₹0.00</span>
+          </div>
+
+          <div style="margin-top:1rem;">
+            <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:6px;">Payment</label>
+            <div class="payment-options">
+              <div class="payment-opt selected" data-mode="cash"  onclick="selectPayment(this)">💵 Cash</div>
+              <div class="payment-opt"          data-mode="upi"   onclick="selectPayment(this)">📱 UPI</div>
+              <div class="payment-opt"          data-mode="card"  onclick="selectPayment(this)">💳 Card</div>
+            </div>
+          </div>
+
+          <div class="offer-row">
+            <input type="text" id="offer-code-input" placeholder="Offer code (optional)" style="margin:0;" />
+            <button class="btn-success-qm btn-sm" onclick="applyOffer()">Apply</button>
+          </div>
+          <div id="offer-applied-msg" style="display:none;font-size:0.82rem;color:var(--success);margin-bottom:8px;"></div>
+
+          <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="placeOrder()">
+            🛒 Place Order
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ORDERS VIEW ── -->
+  <div id="view-orders">
+    <div class="page-header">
+      <h1>📦 My Orders</h1>
+      <p>Track all your past and current orders</p>
+    </div>
+    <div id="orders-container">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading orders...</p></div>
+    </div>
+  </div>
+
+  <!-- ── COMPLAINTS VIEW ── -->
+  <div id="view-complaints">
+    <div class="page-header">
+      <h1>📢 Complaints</h1>
+      <p>Raise a complaint for any order</p>
+    </div>
+
+    <div class="qm-card" style="margin-bottom:1.5rem;">
+      <h3 class="qm-card-title">Raise a New Complaint</h3>
+      <div class="form-group">
+        <label>Order ID</label>
+        <input type="number" id="complaint-order-id" placeholder="Enter your order ID" />
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="complaint-desc" rows="3" placeholder="Describe your issue..."></textarea>
+      </div>
+      <button class="btn-primary-qm" onclick="submitComplaint()">Submit Complaint</button>
+    </div>
+
+    <h3 class="section-title">Your Complaints</h3>
+    <div id="complaints-container">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  let USER = null;
+  let currentRestaurantId = null;
+  let cartData = { items: [], total: 0 };
+  let selectedPayment = "cash";
+  let appliedOfferCode = null;
+
+  // ── Init ────────────────────────────────────────────────────────────────────
+  window.onload = async () => {
+    USER = requireLogin(["customer"]);
+    if (!USER) return;
+    document.getElementById("nav-name").textContent = USER.name || USER.email;
+    await loadRestaurants();
+    await loadCart();
+  };
+
+  function doLogout() {
+    clearSession();
+    window.location.href = "../index.html";
+  }
+
+  // ── Tabs ────────────────────────────────────────────────────────────────────
+  function showTab(tab) {
+    document.querySelectorAll(".qm-tab-btn").forEach((b, i) => {
+      b.classList.toggle("active", ["restaurants","orders","complaints"][i] === tab);
+    });
+    document.getElementById("view-restaurants").classList.toggle("active", tab === "restaurants");
+    document.getElementById("view-orders").classList.toggle("active", tab === "orders");
+    document.getElementById("view-complaints").classList.toggle("active", tab === "complaints");
+
+    if (tab === "orders")     loadOrders();
+    if (tab === "complaints") loadComplaints();
+  }
+
+  // ── Restaurants ─────────────────────────────────────────────────────────────
+  async function loadRestaurants() {
+    try {
+      const list = await apiFetch("GET", "/api/customer/restaurants", null, USER);
+      renderRestaurants(list);
+    } catch (e) {
+      document.getElementById("restaurant-grid").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function renderRestaurants(list) {
+    const grid = document.getElementById("restaurant-grid");
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🏪</div><p>No restaurants available right now</p></div>';
+      return;
+    }
+    const icons = ["🍕","🍔","🌮","🍜","🍣","🥗","🍛","🌯"];
+    grid.innerHTML = list.map((r, i) => `
+      <div class="restaurant-card" onclick="openMenu(${r.id}, '${escHtml(r.name)}')">
+        <div class="r-icon">${icons[i % icons.length]}</div>
+        <div class="r-name">${escHtml(r.name)}</div>
+        <div class="r-pin">📍 PIN: ${r.pin_code}</div>
+        <div style="margin-top:8px;">
+          <span class="badge-qm badge-success">Open</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function openMenu(restaurantId, restaurantName) {
+    currentRestaurantId = restaurantId;
+    document.getElementById("restaurant-list-section").style.display = "none";
+    document.getElementById("menu-section").style.display = "block";
+    document.getElementById("menu-restaurant-name").textContent = restaurantName;
+    document.getElementById("menu-grid").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading menu...</p></div>';
+
+    try {
+      const dishes = await apiFetch("GET", `/api/customer/restaurants/${restaurantId}/dishes`, null, USER);
+      renderMenu(dishes);
+    } catch (e) {
+      document.getElementById("menu-grid").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function renderMenu(dishes) {
+    const grid = document.getElementById("menu-grid");
+    if (!dishes.length) {
+      grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🍽️</div><p>No dishes available</p></div>';
+      return;
+    }
+    const foodEmojis = ["🍕","🍔","🌮","🍜","🍣","🥗","🍛","🌯","🍞","🥙"];
+    grid.innerHTML = dishes.map((d, i) => `
+      <div class="dish-card">
+        <div class="dish-img">${foodEmojis[i % foodEmojis.length]}</div>
+        <div class="dish-body">
+          <div class="dish-name">${escHtml(d.name)}</div>
+          <div class="dish-price">${formatCurrency(d.price)}</div>
+          <div class="dish-actions">
+            <div class="qty-control" id="qty-${d.id}">
+              <button class="qty-btn" onclick="changeQty(${d.id}, -1)">−</button>
+              <span class="qty-value" id="qty-val-${d.id}">1</span>
+              <button class="qty-btn" onclick="changeQty(${d.id}, 1)">+</button>
+            </div>
+            <button class="btn-primary-qm btn-sm" onclick="addToCart(${d.id})">Add</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function changeQty(dishId, delta) {
+    const el = document.getElementById(`qty-val-${dishId}`);
+    let val = parseInt(el.textContent) + delta;
+    if (val < 1) val = 1;
+    if (val > 20) val = 20;
+    el.textContent = val;
+  }
+
+  function backToRestaurants() {
+    currentRestaurantId = null;
+    document.getElementById("menu-section").style.display = "none";
+    document.getElementById("restaurant-list-section").style.display = "block";
+  }
+
+  // ── Cart ────────────────────────────────────────────────────────────────────
+  async function addToCart(dishId) {
+    const qty = parseInt(document.getElementById(`qty-val-${dishId}`).textContent);
+    try {
+      await apiFetch("POST", "/api/customer/cart", { dish_id: dishId, quantity: qty }, USER);
+      showToast("Added to cart!");
+      await loadCart();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function loadCart() {
+    try {
+      cartData = await apiFetch("GET", "/api/customer/cart", null, USER);
+      renderCart();
+    } catch (e) {
+      console.error("Cart load error:", e.message);
+    }
+  }
+
+  function renderCart() {
+    const container = document.getElementById("cart-items-container");
+    const checkout  = document.getElementById("checkout-section");
+
+    if (!cartData.items || !cartData.items.length) {
+      container.innerHTML = '<div class="cart-empty-msg">Your cart is empty</div>';
+      checkout.style.display = "none";
+      return;
+    }
+
+    container.innerHTML = cartData.items.map(item => `
+      <div class="cart-item-row">
+        <div>
+          <div class="cart-item-name">${escHtml(item.dish_name)}</div>
+          <div class="cart-item-sub">x${item.quantity} × ${formatCurrency(item.unit_price)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-weight:600;">${formatCurrency(item.subtotal)}</span>
+          <button onclick="removeFromCart(${item.id})"
+            style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1.1rem;">✕</button>
+        </div>
+      </div>
+    `).join("");
+
+    document.getElementById("cart-subtotal").textContent = formatCurrency(cartData.total);
+    checkout.style.display = "block";
+    appliedOfferCode = null;
+    document.getElementById("offer-applied-msg").style.display = "none";
+    document.getElementById("offer-code-input").value = "";
+  }
+
+  async function removeFromCart(itemId) {
+    try {
+      await apiFetch("DELETE", `/api/customer/cart/${itemId}`, null, USER);
+      showToast("Item removed", "info");
+      await loadCart();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  function selectPayment(el) {
+    document.querySelectorAll(".payment-opt").forEach(o => o.classList.remove("selected"));
+    el.classList.add("selected");
+    selectedPayment = el.dataset.mode;
+  }
+
+  function applyOffer() {
+    const code = document.getElementById("offer-code-input").value.trim().toUpperCase();
+    if (!code) { showToast("Enter an offer code", "error"); return; }
+    appliedOfferCode = code;
+    document.getElementById("offer-applied-msg").textContent = `✅ Offer "${code}" will be applied on checkout`;
+    document.getElementById("offer-applied-msg").style.display = "block";
+    showToast("Offer code saved!", "info");
+  }
+
+  async function placeOrder() {
+    if (!cartData.items || !cartData.items.length) {
+      showToast("Your cart is empty", "error"); return;
+    }
+    showSpinner("spinner");
+    try {
+      const payload = { payment_mode: selectedPayment };
+      if (appliedOfferCode) payload.offer_code = appliedOfferCode;
+
+      const order = await apiFetch("POST", "/api/customer/orders", payload, USER);
+      hideSpinner("spinner");
+      showToast(`🎉 Order #${order.id} placed! Total: ${formatCurrency(order.total_price)}`);
+      appliedOfferCode = null;
+      await loadCart();
+      // Switch to orders tab
+      setTimeout(() => showTab("orders"), 1500);
+    } catch (e) {
+      hideSpinner("spinner");
+      showToast(e.message, "error");
+    }
+  }
+
+  // ── Orders ──────────────────────────────────────────────────────────────────
+  async function loadOrders() {
+    document.getElementById("orders-container").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading orders...</p></div>';
+    try {
+      const orders = await apiFetch("GET", "/api/customer/orders", null, USER);
+      renderOrders(orders);
+    } catch (e) {
+      document.getElementById("orders-container").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function renderOrders(orders) {
+    const container = document.getElementById("orders-container");
+    if (!orders.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><p>No orders yet. Go order something!</p></div>';
+      return;
+    }
+
+    const steps = ["placed","confirmed","preparing","out_for_delivery","delivered"];
+
+    container.innerHTML = orders.map(o => {
+      const stepIdx = steps.indexOf(o.status);
+      const tracker = steps.map((s, i) => {
+        const cls = i < stepIdx ? "done" : i === stepIdx ? "active" : "";
+        const labels = { placed:"Placed", confirmed:"Confirmed", preparing:"Preparing", out_for_delivery:"On Way", delivered:"Delivered" };
+        return `
+          ${i > 0 ? `<div class="status-line ${i <= stepIdx ? 'done' : ''}"></div>` : ''}
+          <div class="status-step">
+            <div class="status-dot ${cls}">${i < stepIdx ? '✓' : i+1}</div>
+            <div class="status-label">${labels[s]}</div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="order-card">
+          <div class="order-header">
+            <span class="order-id">Order #${o.id}</span>
+            <span class="badge-qm ${statusBadgeClass(o.status)}">${formatStatus(o.status)}</span>
+          </div>
+          <div class="order-meta">
+            🏪 ${escHtml(o.restaurant_name)} &nbsp;|&nbsp; 💳 ${o.payment_mode.toUpperCase()}
+          </div>
+          <div class="order-items">
+            ${o.items.map(i => `${escHtml(i.dish_name)} x${i.quantity}`).join(", ")}
+          </div>
+          <div class="status-tracker">${tracker}</div>
+          <div class="order-footer">
+            <div style="font-size:0.82rem;color:var(--grey);">
+              ${o.discount > 0 ? `Discount: ${formatCurrency(o.discount)} &nbsp;|&nbsp;` : ''}
+              Delivery fee: ${formatCurrency(o.delivery_fee)}
+            </div>
+            <div style="font-weight:700;color:var(--primary);">${formatCurrency(o.total_price)}</div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  // ── Complaints ──────────────────────────────────────────────────────────────
+  async function loadComplaints() {
+    document.getElementById("complaints-container").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
+    try {
+      const list = await apiFetch("GET", "/api/customer/complaints", null, USER);
+      if (!list.length) {
+        document.getElementById("complaints-container").innerHTML =
+          '<div class="empty-state"><div class="empty-icon">📢</div><p>No complaints raised yet.</p></div>';
+        return;
+      }
+      document.getElementById("complaints-container").innerHTML = list.map(c => `
+        <div class="qm-card" style="margin-bottom:1rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <strong>Order #${c.order_id}</strong>
+            <span class="badge-qm ${statusBadgeClass(c.status)}">${formatStatus(c.status)}</span>
+          </div>
+          <p style="color:var(--dark);margin-bottom:0.5rem;">${escHtml(c.description)}</p>
+          ${c.resolution_notes ? `<p style="color:var(--success);font-size:0.85rem;">✅ Resolution: ${escHtml(c.resolution_notes)}</p>` : ''}
+        </div>
+      `).join("");
+    } catch (e) {
+      document.getElementById("complaints-container").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  async function submitComplaint() {
+    const orderId = document.getElementById("complaint-order-id").value.trim();
+    const desc    = document.getElementById("complaint-desc").value.trim();
+
+    if (!orderId) { showToast("Enter an order ID", "error"); return; }
+    if (!desc)    { showToast("Describe the issue", "error"); return; }
+
+    try {
+      await apiFetch("POST", "/api/customer/complaints", { order_id: parseInt(orderId), description: desc }, USER);
+      showToast("Complaint submitted successfully!");
+      document.getElementById("complaint-order-id").value = "";
+      document.getElementById("complaint-desc").value = "";
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  // ── Utils ───────────────────────────────────────────────────────────────────
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+</script>
+</body>
+</html>

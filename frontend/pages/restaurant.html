@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Restaurant Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .ordering-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 1rem 1.5rem;
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    .ordering-status .label {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .ordering-status .status-text {
+      font-size: 0.85rem;
+      color: var(--grey);
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<!-- Add/Edit Dish Modal -->
+<div id="dish-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeDishModal()">✕</button>
+    <h3 id="dish-modal-title">Add New Dish</h3>
+    <input type="hidden" id="dish-edit-id" />
+
+    <div class="form-group">
+      <label>Dish Name</label>
+      <input type="text" id="dish-name" placeholder="e.g. Margherita Pizza" />
+    </div>
+    <div class="form-group">
+      <label>Price (₹)</label>
+      <input type="number" id="dish-price" placeholder="e.g. 299" step="0.01" />
+    </div>
+    <div class="form-group">
+      <label>Photo (optional)</label>
+      <input type="file" id="dish-photo" accept="image/*" />
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:10px;">
+      <input type="checkbox" id="dish-available" checked style="width:auto;" />
+      <label for="dish-available" style="margin:0;">Available for ordering</label>
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveDish()">Save Dish</button>
+  </div>
+</div>
+
+<!-- Add Fee Modal -->
+<div id="fee-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeFeeModal()">✕</button>
+    <h3>Add Restaurant Fee</h3>
+    <div class="form-group">
+      <label>Fee Name</label>
+      <input type="text" id="fee-name" placeholder="e.g. Packaging Fee" />
+    </div>
+    <div class="form-group">
+      <label>Amount</label>
+      <input type="number" id="fee-amount" placeholder="e.g. 20" step="0.01" />
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:10px;">
+      <input type="checkbox" id="fee-percent" style="width:auto;" />
+      <label for="fee-percent" style="margin:0;">Is percentage (%)</label>
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveFee()">Add Fee</button>
+  </div>
+</div>
+
+<!-- Add Offer Modal -->
+<div id="offer-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeOfferModal()">✕</button>
+    <h3>Create Restaurant Offer</h3>
+    <div class="form-group">
+      <label>Offer Code</label>
+      <input type="text" id="offer-code" placeholder="e.g. PIZZA20" style="text-transform:uppercase;" />
+    </div>
+    <div class="form-group">
+      <label>Discount %</label>
+      <input type="number" id="offer-discount" placeholder="e.g. 20" step="0.01" />
+    </div>
+    <div class="form-group">
+      <label>Min Order Value (₹)</label>
+      <input type="number" id="offer-min" placeholder="e.g. 300" value="0" />
+    </div>
+    <div class="form-group">
+      <label>Max Discount (₹, optional)</label>
+      <input type="number" id="offer-max" placeholder="e.g. 80" />
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveOffer()">Create Offer</button>
+  </div>
+</div>
+
+<!-- Navbar -->
+<nav class="qm-navbar">
+  <div class="brand">🍕 <span>QuickMeal</span></div>
+  <div class="nav-right">
+    <span class="user-info">Restaurant: <strong id="nav-name">...</strong></span>
+    <button class="btn-outline-qm btn-sm" onclick="doLogout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page-container">
+  <div class="page-header">
+    <h1>🍽️ Restaurant Dashboard</h1>
+    <p>Manage your menu, fees, and offers</p>
+  </div>
+
+  <!-- Ordering Toggle -->
+  <div class="ordering-status">
+    <div>
+      <div class="label">Ordering Status</div>
+      <div class="status-text" id="ordering-status-text">Loading...</div>
+    </div>
+    <label class="toggle-switch" style="margin-left:auto;">
+      <input type="checkbox" id="ordering-toggle" onchange="toggleOrdering()" />
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <!-- Tabs -->
+  <div class="qm-tabs">
+    <button class="qm-tab-btn active" onclick="showTab('dishes')">🍽️ Dishes</button>
+    <button class="qm-tab-btn"        onclick="showTab('fees')">💰 Fees</button>
+    <button class="qm-tab-btn"        onclick="showTab('offers')">🏷️ Offers</button>
+  </div>
+
+  <!-- ── DISHES TAB ── -->
+  <div id="tab-dishes" class="tab-panel active">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+      <h2 class="section-title" style="margin:0;border:none;">Your Dishes</h2>
+      <button class="btn-primary-qm" onclick="openDishModal()">+ Add Dish</button>
+    </div>
+    <div id="dishes-grid" class="grid-3">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading dishes...</p></div>
+    </div>
+  </div>
+
+  <!-- ── FEES TAB ── -->
+  <div id="tab-fees" class="tab-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+      <h2 class="section-title" style="margin:0;border:none;">Restaurant Fees</h2>
+      <button class="btn-primary-qm" onclick="openFeeModal()">+ Add Fee</button>
+    </div>
+    <div class="qm-card">
+      <p style="color:var(--grey);font-size:0.9rem;margin-bottom:1rem;">
+        These fees are added to every order from your restaurant (in addition to platform fees).
+      </p>
+      <div id="fees-container">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── OFFERS TAB ── -->
+  <div id="tab-offers" class="tab-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+      <h2 class="section-title" style="margin:0;border:none;">Restaurant Offers</h2>
+      <button class="btn-primary-qm" onclick="openOfferModal()">+ Create Offer</button>
+    </div>
+    <div id="offers-grid" class="grid-2">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  let USER = null;
+  let orderingEnabled = false;
+
+  window.onload = async () => {
+    USER = requireLogin(["restaurant"]);
+    if (!USER) return;
+    document.getElementById("nav-name").textContent = USER.name || USER.email;
+    await loadDishes();
+    await loadOrderingStatus();
+  };
+
+  function doLogout() { clearSession(); window.location.href = "../index.html"; }
+
+  // ── Tabs ────────────────────────────────────────────────────────────────────
+  function showTab(tab) {
+    const tabs = ["dishes","fees","offers"];
+    tabs.forEach((t, i) => {
+      document.querySelectorAll(".qm-tab-btn")[i].classList.toggle("active", t === tab);
+      document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+    });
+    if (tab === "fees")   loadFees();
+    if (tab === "offers") loadOffers();
+  }
+
+  // ── Ordering Toggle ──────────────────────────────────────────────────────────
+  async function loadOrderingStatus() {
+    try {
+      const r = await apiFetch("GET", "/api/restaurant/info", null, USER);
+      orderingEnabled = r.ordering_enabled;
+      document.getElementById("ordering-toggle").checked = r.ordering_enabled;
+      document.getElementById("ordering-status-text").textContent =
+        r.ordering_enabled ? "Accepting orders" : "Not accepting orders";
+    } catch (e) {
+      console.error("loadOrderingStatus:", e.message);
+    }
+  }
+
+  async function toggleOrdering() {
+    const enabled = document.getElementById("ordering-toggle").checked;
+    try {
+      await apiFetch("PUT", "/api/restaurant/ordering", { ordering_enabled: enabled }, USER);
+      orderingEnabled = enabled;
+      document.getElementById("ordering-status-text").textContent =
+        enabled ? "Accepting orders" : "Not accepting orders";
+      showToast(enabled ? "Ordering enabled!" : "Ordering paused", enabled ? "success" : "info");
+    } catch (e) {
+      // Revert toggle
+      document.getElementById("ordering-toggle").checked = !enabled;
+      showToast(e.message, "error");
+    }
+  }
+
+  // ── Dishes ───────────────────────────────────────────────────────────────────
+  async function loadDishes() {
+    try {
+      const dishes = await apiFetch("GET", "/api/restaurant/dishes", null, USER);
+      renderDishes(dishes);
+    } catch (e) {
+      document.getElementById("dishes-grid").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function renderDishes(dishes) {
+    const grid = document.getElementById("dishes-grid");
+    if (!dishes.length) {
+      grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🍽️</div><p>No dishes yet. Add your first dish!</p></div>';
+      return;
+    }
+    const emojis = ["🍕","🍔","🌮","🍜","🍣","🥗","🍛","🌯","🍞","🥙"];
+    grid.innerHTML = dishes.map((d, i) => `
+      <div class="dish-card">
+        <div class="dish-img">${emojis[i % emojis.length]}</div>
+        <div class="dish-body">
+          <div class="dish-name">${escHtml(d.name)}</div>
+          <div class="dish-price">${formatCurrency(d.price)}</div>
+          <div style="margin-bottom:0.5rem;">
+            <span class="badge-qm ${d.available ? 'badge-success' : 'badge-danger'}">
+              ${d.available ? 'Available' : 'Unavailable'}
+            </span>
+          </div>
+          <div class="dish-actions">
+            <button class="btn-outline-qm btn-sm" onclick='editDish(${JSON.stringify(d)})'>Edit</button>
+            <button class="btn-danger-qm btn-sm"  onclick="deleteDish(${d.id}, '${escHtml(d.name)}')">Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function openDishModal(dish = null) {
+    document.getElementById("dish-edit-id").value  = dish ? dish.id : "";
+    document.getElementById("dish-modal-title").textContent = dish ? "Edit Dish" : "Add New Dish";
+    document.getElementById("dish-name").value     = dish ? dish.name : "";
+    document.getElementById("dish-price").value    = dish ? dish.price : "";
+    document.getElementById("dish-available").checked = dish ? dish.available : true;
+    document.getElementById("dish-photo").value    = "";
+    document.getElementById("dish-modal").classList.add("open");
+  }
+
+  function editDish(dish) { openDishModal(dish); }
+  function closeDishModal() { document.getElementById("dish-modal").classList.remove("open"); }
+
+  async function saveDish() {
+    const editId    = document.getElementById("dish-edit-id").value;
+    const name      = document.getElementById("dish-name").value.trim();
+    const price     = document.getElementById("dish-price").value.trim();
+    const available = document.getElementById("dish-available").checked;
+    const photoFile = document.getElementById("dish-photo").files[0];
+
+    if (!name)  { showToast("Enter dish name", "error");  return; }
+    if (!price) { showToast("Enter dish price", "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      if (editId) {
+        // Update — JSON (no photo update in edit for simplicity)
+        const body = { name, price: parseFloat(price), available };
+        await apiFetch("PUT", `/api/restaurant/dishes/${editId}`, body, USER);
+        showToast("Dish updated!");
+      } else {
+        // Create — multipart
+        const fd = new FormData();
+        fd.append("name", name);
+        fd.append("price", price);
+        fd.append("available", available);
+        if (photoFile) fd.append("photo", photoFile);
+        await apiFormFetch("POST", "/api/restaurant/dishes", fd, USER);
+        showToast("Dish added!");
+      }
+      closeDishModal();
+      await loadDishes();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  async function deleteDish(id, name) {
+    if (!confirm(`Delete "${name}"?`)) return;
+    showSpinner("spinner");
+    try {
+      await apiFetch("DELETE", `/api/restaurant/dishes/${id}`, null, USER);
+      showToast("Dish deleted", "info");
+      await loadDishes();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  // ── Fees ─────────────────────────────────────────────────────────────────────
+  async function loadFees() {
+    document.getElementById("fees-container").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
+    try {
+      const fees = await apiFetch("GET", "/api/restaurant/fees", null, USER);
+      if (!fees.length) {
+        document.getElementById("fees-container").innerHTML =
+          '<p style="color:var(--grey);font-size:0.9rem;">No fees yet. Add packaging, handling, or other fees using the button above.</p>';
+        return;
+      }
+      document.getElementById("fees-container").innerHTML = `
+        <table class="qm-table">
+          <thead><tr><th>Name</th><th>Amount</th><th>Type</th></tr></thead>
+          <tbody>${fees.map(f => `
+            <tr>
+              <td>${escHtml(f.name)}</td>
+              <td>${f.is_percentage ? f.amount + "%" : formatCurrency(f.amount)}</td>
+              <td><span class="badge-qm badge-info">${f.is_percentage ? "Percentage" : "Fixed"}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+    } catch (e) {
+      document.getElementById("fees-container").innerHTML =
+        `<p style="color:var(--danger);">${e.message}</p>`;
+    }
+  }
+
+  function openFeeModal() { document.getElementById("fee-modal").classList.add("open"); }
+  function closeFeeModal() { document.getElementById("fee-modal").classList.remove("open"); }
+
+  async function saveFee() {
+    const name      = document.getElementById("fee-name").value.trim();
+    const amount    = document.getElementById("fee-amount").value.trim();
+    const is_pct    = document.getElementById("fee-percent").checked;
+
+    if (!name)   { showToast("Enter fee name", "error");   return; }
+    if (!amount) { showToast("Enter fee amount", "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      await apiFetch("POST", "/api/restaurant/fees", {
+        name, amount: parseFloat(amount), is_percentage: is_pct
+      }, USER);
+      showToast("Fee added successfully!");
+      closeFeeModal();
+      document.getElementById("fee-name").value   = "";
+      document.getElementById("fee-amount").value = "";
+      document.getElementById("fee-percent").checked = false;
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  // ── Offers ────────────────────────────────────────────────────────────────────
+  async function loadOffers() {
+    document.getElementById("offers-grid").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
+    try {
+      const offers = await apiFetch("GET", "/api/restaurant/offers", null, USER);
+      if (!offers.length) {
+        document.getElementById("offers-grid").innerHTML =
+          '<div class="empty-state"><div class="empty-icon">🏷️</div><p>No offers yet. Create offer codes for your customers!</p></div>';
+        return;
+      }
+      document.getElementById("offers-grid").innerHTML = offers.map(o => `
+        <div class="qm-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <span style="font-size:1.1rem;font-weight:700;color:var(--primary);">${escHtml(o.code)}</span>
+            <span class="badge-qm ${o.active ? 'badge-success' : 'badge-danger'}">${o.active ? 'Active' : 'Inactive'}</span>
+          </div>
+          <p style="font-size:0.9rem;color:var(--grey);">
+            ${o.discount_percent}% off
+            ${o.min_order_value > 0 ? " · Min ₹" + o.min_order_value : ""}
+            ${o.max_discount ? " · Max ₹" + o.max_discount : ""}
+          </p>
+        </div>
+      `).join("");
+    } catch (e) {
+      document.getElementById("offers-grid").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function openOfferModal() { document.getElementById("offer-modal").classList.add("open"); }
+  function closeOfferModal() { document.getElementById("offer-modal").classList.remove("open"); }
+
+  async function saveOffer() {
+    const code     = document.getElementById("offer-code").value.trim().toUpperCase();
+    const discount = document.getElementById("offer-discount").value.trim();
+    const min_val  = document.getElementById("offer-min").value.trim() || "0";
+    const max_disc = document.getElementById("offer-max").value.trim();
+
+    if (!code)     { showToast("Enter offer code",     "error"); return; }
+    if (!discount) { showToast("Enter discount %",     "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      await apiFetch("POST", "/api/restaurant/offers", {
+        code,
+        discount_percent: parseFloat(discount),
+        min_order_value:  parseFloat(min_val),
+        max_discount:     max_disc ? parseFloat(max_disc) : null,
+      }, USER);
+      showToast(`Offer "${code}" created!`);
+      closeOfferModal();
+      document.getElementById("offer-code").value     = "";
+      document.getElementById("offer-discount").value = "";
+      document.getElementById("offer-min").value      = "0";
+      document.getElementById("offer-max").value      = "";
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

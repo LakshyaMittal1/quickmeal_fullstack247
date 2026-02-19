@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Customer Care</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .complaint-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1rem;
+      border-left: 4px solid var(--primary);
+    }
+    .complaint-card.open        { border-left-color: var(--warning); }
+    .complaint-card.in_progress { border-left-color: var(--primary); }
+    .complaint-card.resolved    { border-left-color: var(--success); }
+
+    .complaint-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.75rem;
+      gap: 1rem;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 600px) { .stats-row { grid-template-columns: 1fr; } }
+
+    .resolve-form {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .resolve-form textarea {
+      width: 100%;
+      margin-bottom: 0.5rem;
+    }
+
+    .resolve-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<!-- Navbar -->
+<nav class="qm-navbar">
+  <div class="brand">🍕 <span>QuickMeal</span></div>
+  <div class="nav-right">
+    <span class="user-info">🎧 <strong id="nav-name">...</strong></span>
+    <button class="btn-outline-qm btn-sm" onclick="doLogout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page-container">
+  <div class="page-header">
+    <h1>🎧 Customer Care Dashboard</h1>
+    <p>View and resolve customer complaints</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon orange">📋</div>
+      <div>
+        <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon blue">⏳</div>
+      <div>
+        <div class="stat-value" id="stat-open">0</div>
+        <div class="stat-label">Open</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon green">✅</div>
+      <div>
+        <div class="stat-value" id="stat-resolved">0</div>
+        <div class="stat-label">Resolved</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="qm-tabs">
+    <button class="qm-tab-btn active" onclick="filterComplaints('all')">All</button>
+    <button class="qm-tab-btn"        onclick="filterComplaints('open')">🔴 Open</button>
+    <button class="qm-tab-btn"        onclick="filterComplaints('in_progress')">🔵 In Progress</button>
+    <button class="qm-tab-btn"        onclick="filterComplaints('resolved')">✅ Resolved</button>
+  </div>
+
+  <div id="complaints-container">
+    <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading complaints...</p></div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  let USER = null;
+  let allComplaints = [];
+  let currentFilter = "all";
+
+  window.onload = async () => {
+    USER = requireLogin(["care"]);
+    if (!USER) return;
+    document.getElementById("nav-name").textContent = USER.name || USER.email;
+    await loadComplaints();
+  };
+
+  function doLogout() { clearSession(); window.location.href = "../index.html"; }
+
+  async function loadComplaints() {
+    try {
+      allComplaints = await apiFetch("GET", "/api/care/complaints", null, USER);
+      updateStats();
+      renderComplaints(currentFilter);
+    } catch (e) {
+      document.getElementById("complaints-container").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function updateStats() {
+    document.getElementById("stat-total").textContent    = allComplaints.length;
+    document.getElementById("stat-open").textContent     = allComplaints.filter(c => c.status === "open").length;
+    document.getElementById("stat-resolved").textContent = allComplaints.filter(c => c.status === "resolved").length;
+  }
+
+  function filterComplaints(filter) {
+    currentFilter = filter;
+    document.querySelectorAll(".qm-tab-btn").forEach((b, i) => {
+      b.classList.toggle("active", ["all","open","in_progress","resolved"][i] === filter);
+    });
+    renderComplaints(filter);
+  }
+
+  function renderComplaints(filter) {
+    const list = filter === "all"
+      ? allComplaints
+      : allComplaints.filter(c => c.status === filter);
+
+    const container = document.getElementById("complaints-container");
+
+    if (!list.length) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div><p>No ${filter === "all" ? "" : filter} complaints.</p></div>`;
+      return;
+    }
+
+    container.innerHTML = list.map(c => `
+      <div class="complaint-card ${c.status}" id="card-${c.id}">
+        <div class="complaint-header">
+          <div>
+            <div style="font-weight:700;">Complaint #${c.id} &nbsp;·&nbsp; Order #${c.order_id}</div>
+            <div style="font-size:0.82rem;color:var(--grey);margin-top:2px;">Customer ID: ${c.customer_id}</div>
+          </div>
+          <span class="badge-qm ${statusBadgeClass(c.status)}">${formatStatus(c.status)}</span>
+        </div>
+
+        <p style="color:var(--dark);margin-bottom:0.75rem;">${escHtml(c.description)}</p>
+
+        ${c.resolution_notes
+          ? `<p style="color:var(--success);font-size:0.85rem;margin-bottom:0.75rem;">✅ Resolution: ${escHtml(c.resolution_notes)}</p>`
+          : ""}
+
+        ${c.status !== "resolved" ? `
+          <div class="resolve-form">
+            <textarea id="notes-${c.id}" rows="2" placeholder="Resolution notes (optional)..."></textarea>
+            <div class="resolve-actions">
+              ${c.status === "open" ? `
+                <button class="btn-outline-qm btn-sm" onclick="updateComplaint(${c.id}, 'in_progress')">
+                  🔵 Mark In Progress
+                </button>` : ""}
+              <button class="btn-success-qm btn-sm" onclick="updateComplaint(${c.id}, 'resolved')">
+                ✅ Mark Resolved
+              </button>
+            </div>
+          </div>` : ""}
+      </div>
+    `).join("");
+  }
+
+  async function updateComplaint(id, status) {
+    const notes = document.getElementById(`notes-${id}`)?.value.trim() || null;
+    showSpinner("spinner");
+    try {
+      await apiFetch("PUT", `/api/care/complaints/${id}`, { status, resolution_notes: notes }, USER);
+      showToast(status === "resolved" ? "✅ Complaint resolved!" : "🔵 Marked in progress");
+      await loadComplaints();
+      renderComplaints(currentFilter);
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

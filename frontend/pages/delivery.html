@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Delivery Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .availability-banner {
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: var(--transition);
+    }
+
+    .availability-banner.online  { background: #e8f5e9; border: 2px solid #66bb6a; }
+    .availability-banner.offline { background: #fce4ec; border: 2px solid #ef9a9a; }
+
+    .availability-banner .status-label {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .availability-banner .status-sub {
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+
+    .availability-banner.online  .status-label { color: #2e7d32; }
+    .availability-banner.offline .status-label { color: #c62828; }
+    .availability-banner.online  .status-sub   { color: #388e3c; }
+    .availability-banner.offline .status-sub   { color: #d32f2f; }
+
+    .delivery-order-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1rem;
+      border-left: 4px solid var(--primary);
+    }
+
+    .delivery-order-card.delivered  { border-left-color: var(--success); }
+    .delivery-order-card.cancelled  { border-left-color: var(--danger);  }
+    .delivery-order-card.placed     { border-left-color: var(--warning); }
+
+    .delivery-order-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.75rem;
+    }
+
+    .next-status-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .next-status-btn:hover { background: var(--primary-dk); }
+    .next-status-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+    .order-info-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.85rem;
+      color: var(--grey);
+      margin-bottom: 0.75rem;
+    }
+
+    .order-info-row span strong { color: var(--dark); }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 600px) { .stats-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<!-- Navbar -->
+<nav class="qm-navbar">
+  <div class="brand">🍕 <span>QuickMeal</span></div>
+  <div class="nav-right">
+    <span class="user-info">🚴 <strong id="nav-name">...</strong></span>
+    <button class="btn-outline-qm btn-sm" onclick="doLogout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page-container">
+  <div class="page-header">
+    <h1>🚴 Delivery Dashboard</h1>
+    <p>Manage your deliveries and availability</p>
+  </div>
+
+  <!-- Availability Banner -->
+  <div id="avail-banner" class="availability-banner offline">
+    <div>
+      <div class="status-label" id="avail-label">⛔ You are Offline</div>
+      <div class="status-sub"   id="avail-sub">Toggle to start accepting deliveries</div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="avail-toggle" onchange="toggleAvailability()" />
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon orange">📦</div>
+      <div>
+        <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-label">Total Orders</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon green">✅</div>
+      <div>
+        <div class="stat-value" id="stat-delivered">0</div>
+        <div class="stat-label">Delivered</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon blue">⏳</div>
+      <div>
+        <div class="stat-value" id="stat-active">0</div>
+        <div class="stat-label">Active Orders</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="qm-tabs">
+    <button class="qm-tab-btn active" onclick="showTab('active')">⏳ Active Orders</button>
+    <button class="qm-tab-btn"        onclick="showTab('all')">📋 All Deliveries</button>
+  </div>
+
+  <!-- Active Orders -->
+  <div id="tab-active" class="tab-panel active">
+    <div id="active-orders-container">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+    </div>
+  </div>
+
+  <!-- All Orders -->
+  <div id="tab-all" class="tab-panel">
+    <div id="all-orders-container">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  let USER = null;
+  let allOrders = [];
+  let isAvailable = false;
+
+  const STATUS_TRANSITIONS = {
+    placed:           "confirmed",
+    confirmed:        "preparing",
+    preparing:        "out_for_delivery",
+    out_for_delivery: "delivered",
+  };
+
+  const STATUS_LABELS = {
+    placed:           "Confirm Order",
+    confirmed:        "Mark Preparing",
+    preparing:        "Out for Delivery",
+    out_for_delivery: "Mark Delivered",
+    delivered:        null,
+    cancelled:        null,
+  };
+
+  window.onload = async () => {
+    USER = requireLogin(["delivery"]);
+    if (!USER) return;
+    document.getElementById("nav-name").textContent = USER.name || USER.email;
+    await loadAvailability();
+    await loadOrders();
+  };
+
+  async function loadAvailability() {
+    try {
+      const s = await apiFetch("GET", "/api/delivery/status", null, USER);
+      isAvailable = s.available;
+      document.getElementById("avail-toggle").checked = s.available;
+      updateAvailabilityUI(s.available);
+    } catch (e) {
+      console.error("Could not load availability:", e.message);
+    }
+  }
+
+  function doLogout() { clearSession(); window.location.href = "../index.html"; }
+
+  function showTab(tab) {
+    ["active","all"].forEach((t, i) => {
+      document.querySelectorAll(".qm-tab-btn")[i].classList.toggle("active", t === tab);
+      document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+    });
+  }
+
+  // ── Availability ─────────────────────────────────────────────────────────────
+  async function toggleAvailability() {
+    const available = document.getElementById("avail-toggle").checked;
+    try {
+      await apiFetch("PUT", "/api/delivery/availability", { available }, USER);
+      isAvailable = available;
+      updateAvailabilityUI(available);
+      showToast(available ? "🟢 You are now Online!" : "⛔ You are now Offline", available ? "success" : "info");
+    } catch (e) {
+      document.getElementById("avail-toggle").checked = !available;
+      showToast(e.message, "error");
+    }
+  }
+
+  function updateAvailabilityUI(available) {
+    const banner = document.getElementById("avail-banner");
+    banner.className = "availability-banner " + (available ? "online" : "offline");
+    document.getElementById("avail-label").textContent = available ? "🟢 You are Online" : "⛔ You are Offline";
+    document.getElementById("avail-sub").textContent   = available ? "You will receive new orders" : "Toggle to start accepting deliveries";
+  }
+
+  // ── Orders ───────────────────────────────────────────────────────────────────
+  async function loadOrders() {
+    try {
+      allOrders = await apiFetch("GET", "/api/delivery/orders", null, USER);
+      updateStats();
+      renderActiveOrders();
+    } catch (e) {
+      document.getElementById("active-orders-container").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function updateStats() {
+    const delivered = allOrders.filter(o => o.status === "delivered").length;
+    const active    = allOrders.filter(o => !["delivered","cancelled"].includes(o.status)).length;
+    document.getElementById("stat-total").textContent     = allOrders.length;
+    document.getElementById("stat-delivered").textContent = delivered;
+    document.getElementById("stat-active").textContent    = active;
+  }
+
+  function renderActiveOrders() {
+    const active = allOrders.filter(o => !["delivered","cancelled"].includes(o.status));
+    const container = document.getElementById("active-orders-container");
+
+    if (!active.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">🎉</div><p>No active orders right now. Go online to receive orders!</p></div>';
+      return;
+    }
+
+    container.innerHTML = active.map(o => buildOrderCard(o)).join("");
+  }
+
+  function renderAllOrders() {
+    const container = document.getElementById("all-orders-container");
+    if (!allOrders.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>No deliveries yet.</p></div>';
+      return;
+    }
+    container.innerHTML = allOrders.map(o => buildOrderCard(o)).join("");
+  }
+
+  function buildOrderCard(o) {
+    const nextStatus = STATUS_TRANSITIONS[o.status];
+    const btnLabel   = STATUS_LABELS[o.status];
+    const cardClass  = ["delivered","cancelled","placed"].includes(o.status) ? o.status : "";
+
+    const btnHtml = btnLabel
+      ? `<button class="next-status-btn" onclick="advanceStatus(${o.id}, '${nextStatus}')">
+           ${btnLabel} →
+         </button>`
+      : o.status === "delivered"
+        ? `<span class="badge-qm badge-success">✓ Delivered</span>`
+        : `<span class="badge-qm badge-danger">Cancelled</span>`;
+
+    return `
+      <div class="delivery-order-card ${cardClass}" id="order-card-${o.id}">
+        <div class="delivery-order-header">
+          <div>
+            <div style="font-weight:700;font-size:1rem;">Order #${o.id}</div>
+            <div style="font-size:0.82rem;color:var(--grey);margin-top:2px;">
+              <span class="badge-qm ${statusBadgeClass(o.status)}">${formatStatus(o.status)}</span>
+            </div>
+          </div>
+          ${btnHtml}
+        </div>
+
+        <div class="order-info-row">
+          <span>🏪 <strong>${escHtml(o.restaurant_name)}</strong></span>
+          <span>💳 <strong>${o.payment_mode.toUpperCase()}</strong></span>
+          <span>💰 <strong>${formatCurrency(o.total_price)}</strong></span>
+        </div>
+
+        <div style="font-size:0.85rem;color:var(--grey);">
+          📋 Items: ${o.items.map(i => `${escHtml(i.dish_name)} ×${i.quantity}`).join(", ")}
+        </div>
+      </div>
+    `;
+  }
+
+  async function advanceStatus(orderId, newStatus) {
+    showSpinner("spinner");
+    try {
+      await apiFetch("PUT", `/api/delivery/orders/${orderId}/status`, { status: newStatus }, USER);
+      showToast(`Order #${orderId} → ${formatStatus(newStatus)}`);
+      await loadOrders();
+      // Re-render whichever tab is active
+      const allTabActive = document.getElementById("tab-all").classList.contains("active");
+      if (allTabActive) renderAllOrders();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  // Override showTab to also render
+  const _origShowTab = showTab;
+  function showTab(tab) {
+    _origShowTab(tab);
+    if (tab === "all") renderAllOrders();
+    if (tab === "active") renderActiveOrders();
+  }
+
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickMeal — Admin Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+<div id="toast-container"></div>
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<!-- Add Restaurant Modal -->
+<div id="restaurant-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeRestaurantModal()">✕</button>
+    <h3>Add New Restaurant</h3>
+    <p style="font-size:0.85rem;color:var(--grey);margin-bottom:1rem;">
+      The owner must already be signed up with the "restaurant" role.
+    </p>
+    <div class="form-group">
+      <label>Restaurant Name</label>
+      <input type="text" id="r-name" placeholder="e.g. Pizza Palace" />
+    </div>
+    <div class="form-group">
+      <label>PIN Code</label>
+      <input type="text" id="r-pin" placeholder="e.g. 110001" />
+    </div>
+    <div class="form-group">
+      <label>Owner User ID</label>
+      <input type="number" id="r-owner" placeholder="User ID of restaurant owner" />
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveRestaurant()">Add Restaurant</button>
+  </div>
+</div>
+
+<!-- Add Platform Fee Modal -->
+<div id="fee-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeFeeModal()">✕</button>
+    <h3>Add Platform Fee</h3>
+    <div class="form-group">
+      <label>Fee Name</label>
+      <input type="text" id="fee-name" placeholder="e.g. GST, Convenience Fee" />
+    </div>
+    <div class="form-group">
+      <label>Amount</label>
+      <input type="number" id="fee-amount" step="0.01" placeholder="e.g. 30" />
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:10px;">
+      <input type="checkbox" id="fee-pct" style="width:auto;" />
+      <label for="fee-pct" style="margin:0;">Is percentage (%)</label>
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveFee()">Add Fee</button>
+  </div>
+</div>
+
+<!-- Add Platform Offer Modal -->
+<div id="offer-modal" class="qm-modal-overlay">
+  <div class="qm-modal">
+    <button class="close-modal" onclick="closeOfferModal()">✕</button>
+    <h3>Create Platform Offer</h3>
+    <div class="form-group">
+      <label>Offer Code</label>
+      <input type="text" id="offer-code" placeholder="e.g. WELCOME10" style="text-transform:uppercase;" />
+    </div>
+    <div class="form-group">
+      <label>Discount %</label>
+      <input type="number" id="offer-discount" step="0.01" placeholder="e.g. 10" />
+    </div>
+    <div class="form-group">
+      <label>Min Order Value (₹)</label>
+      <input type="number" id="offer-min" placeholder="e.g. 200" value="0" />
+    </div>
+    <div class="form-group">
+      <label>Max Discount (₹, optional)</label>
+      <input type="number" id="offer-max" placeholder="e.g. 50" />
+    </div>
+    <button class="btn-primary-qm" style="width:100%;justify-content:center;" onclick="saveOffer()">Create Offer</button>
+  </div>
+</div>
+
+<!-- Navbar -->
+<nav class="qm-navbar">
+  <div class="brand">🍕 <span>QuickMeal</span></div>
+  <div class="nav-right">
+    <span class="user-info"><strong id="nav-name">Admin</strong></span>
+    <button class="btn-outline-qm btn-sm" onclick="doLogout()">Logout</button>
+  </div>
+</nav>
+
+<div class="page-container">
+  <div class="page-header">
+    <h1>🛡️ Admin Dashboard</h1>
+    <p>Manage restaurants, platform fees, and offers</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="qm-tabs">
+    <button class="qm-tab-btn active" onclick="showTab('restaurants')">🏪 Restaurants</button>
+    <button class="qm-tab-btn"        onclick="showTab('fees')">💰 Platform Fees</button>
+    <button class="qm-tab-btn"        onclick="showTab('offers')">🏷️ Platform Offers</button>
+  </div>
+
+  <!-- ── RESTAURANTS ── -->
+  <div id="tab-restaurants" class="tab-panel active">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+      <h2 class="section-title" style="margin:0;border:none;">All Restaurants</h2>
+      <button class="btn-primary-qm" onclick="openRestaurantModal()">+ Add Restaurant</button>
+    </div>
+
+    <div class="qm-card" style="padding:0;overflow:hidden;">
+      <table class="qm-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>PIN Code</th>
+            <th>Status</th>
+            <th>Ordering</th>
+            <th>Owner ID</th>
+          </tr>
+        </thead>
+        <tbody id="restaurants-tbody">
+          <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--grey);">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── FEES ── -->
+  <div id="tab-fees" class="tab-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+      <h2 class="section-title" style="margin:0;border:none;">Platform Fees</h2>
+      <button class="btn-primary-qm" onclick="openFeeModal()">+ Add Fee</button>
+    </div>
+    <div class="qm-card">
+      <p style="color:var(--grey);font-size:0.85rem;margin-bottom:1rem;">
+        Platform fees are applied to every order across all restaurants.
+      </p>
+      <div id="fees-list">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── OFFERS ── -->
+  <div id="tab-offers" class="tab-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+      <h2 class="section-title" style="margin:0;border:none;">Platform Offers</h2>
+      <button class="btn-primary-qm" onclick="openOfferModal()">+ Create Offer</button>
+    </div>
+    <div id="offers-grid" class="grid-2">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+  let USER = null;
+
+  window.onload = async () => {
+    USER = requireLogin(["admin"]);
+    if (!USER) return;
+    document.getElementById("nav-name").textContent = USER.name || "Admin";
+    await loadRestaurants();
+  };
+
+  function doLogout() { clearSession(); window.location.href = "../index.html"; }
+
+  // ── Tabs ────────────────────────────────────────────────────────────────────
+  function showTab(tab) {
+    const tabs = ["restaurants","fees","offers"];
+    tabs.forEach((t, i) => {
+      document.querySelectorAll(".qm-tab-btn")[i].classList.toggle("active", t === tab);
+      document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+    });
+    if (tab === "fees")   loadFees();
+    if (tab === "offers") loadOffers();
+  }
+
+  // ── Restaurants ─────────────────────────────────────────────────────────────
+  async function loadRestaurants() {
+    try {
+      const list = await apiFetch("GET", "/api/admin/restaurants", null, USER);
+      renderRestaurants(list);
+    } catch (e) {
+      document.getElementById("restaurants-tbody").innerHTML =
+        `<tr><td colspan="6" style="text-align:center;color:var(--danger);">${e.message}</td></tr>`;
+    }
+  }
+
+  function renderRestaurants(list) {
+    const tbody = document.getElementById("restaurants-tbody");
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--grey);padding:2rem;">No restaurants yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(r => `
+      <tr>
+        <td>#${r.id}</td>
+        <td><strong>${escHtml(r.name)}</strong></td>
+        <td>📍 ${r.pin_code}</td>
+        <td><span class="badge-qm ${r.status ? 'badge-success' : 'badge-danger'}">${r.status ? 'Active' : 'Inactive'}</span></td>
+        <td><span class="badge-qm ${r.ordering_enabled ? 'badge-success' : 'badge-warning'}">${r.ordering_enabled ? 'Enabled' : 'Paused'}</span></td>
+        <td>User #${r.owner_id}</td>
+      </tr>
+    `).join("");
+  }
+
+  function openRestaurantModal() { document.getElementById("restaurant-modal").classList.add("open"); }
+  function closeRestaurantModal() { document.getElementById("restaurant-modal").classList.remove("open"); }
+
+  async function saveRestaurant() {
+    const name     = document.getElementById("r-name").value.trim();
+    const pin_code = document.getElementById("r-pin").value.trim();
+    const owner_id = document.getElementById("r-owner").value.trim();
+
+    if (!name)     { showToast("Enter restaurant name", "error"); return; }
+    if (!pin_code) { showToast("Enter PIN code",        "error"); return; }
+    if (!owner_id) { showToast("Enter owner user ID",   "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      await apiFetch("POST", "/api/admin/restaurants", {
+        name, pin_code, owner_id: parseInt(owner_id)
+      }, USER);
+      showToast("Restaurant added!");
+      closeRestaurantModal();
+      document.getElementById("r-name").value  = "";
+      document.getElementById("r-pin").value   = "";
+      document.getElementById("r-owner").value = "";
+      await loadRestaurants();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  // ── Fees ─────────────────────────────────────────────────────────────────────
+  async function loadFees() {
+    document.getElementById("fees-list").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
+    try {
+      const fees = await apiFetch("GET", "/api/admin/fees", null, USER);
+      if (!fees.length) {
+        document.getElementById("fees-list").innerHTML =
+          '<p style="color:var(--grey);font-size:0.9rem;">No platform fees yet. Use the button above to add delivery or convenience fees.</p>';
+        return;
+      }
+      document.getElementById("fees-list").innerHTML = `
+        <table class="qm-table">
+          <thead><tr><th>ID</th><th>Name</th><th>Amount</th><th>Type</th></tr></thead>
+          <tbody>${fees.map(f => `
+            <tr>
+              <td>#${f.id}</td>
+              <td>${escHtml(f.name)}</td>
+              <td>${f.is_percentage ? f.amount + "%" : formatCurrency(f.amount)}</td>
+              <td><span class="badge-qm badge-info">${f.is_percentage ? "Percentage" : "Fixed"}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+    } catch (e) {
+      document.getElementById("fees-list").innerHTML = `<p style="color:var(--danger);">${e.message}</p>`;
+    }
+  }
+
+  function openFeeModal() { document.getElementById("fee-modal").classList.add("open"); }
+  function closeFeeModal() { document.getElementById("fee-modal").classList.remove("open"); }
+
+  async function saveFee() {
+    const name   = document.getElementById("fee-name").value.trim();
+    const amount = document.getElementById("fee-amount").value.trim();
+    const is_pct = document.getElementById("fee-pct").checked;
+
+    if (!name)   { showToast("Enter fee name",   "error"); return; }
+    if (!amount) { showToast("Enter fee amount", "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      await apiFetch("POST", "/api/admin/fees", {
+        name, amount: parseFloat(amount), is_percentage: is_pct
+      }, USER);
+      showToast("Platform fee added!");
+      closeFeeModal();
+      document.getElementById("fee-name").value   = "";
+      document.getElementById("fee-amount").value = "";
+      document.getElementById("fee-pct").checked  = false;
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  // ── Offers ────────────────────────────────────────────────────────────────────
+  async function loadOffers() {
+    document.getElementById("offers-grid").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div>';
+    try {
+      const offers = await apiFetch("GET", "/api/admin/offers", null, USER);
+      if (!offers.length) {
+        document.getElementById("offers-grid").innerHTML =
+          '<div class="empty-state"><div class="empty-icon">🏷️</div><p>No platform offers yet. Create one like WELCOME10!</p></div>';
+        return;
+      }
+      document.getElementById("offers-grid").innerHTML = offers.map(o => `
+        <div class="qm-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <span style="font-size:1.1rem;font-weight:700;color:var(--primary);">${escHtml(o.code)}</span>
+            <span class="badge-qm ${o.active ? 'badge-success' : 'badge-danger'}">${o.active ? 'Active' : 'Inactive'}</span>
+          </div>
+          <p style="font-size:0.9rem;color:var(--grey);">
+            ${o.discount_percent}% off
+            ${o.min_order_value > 0 ? " · Min ₹" + o.min_order_value : ""}
+            ${o.max_discount ? " · Max ₹" + o.max_discount : ""}
+          </p>
+        </div>
+      `).join("");
+    } catch (e) {
+      document.getElementById("offers-grid").innerHTML =
+        `<div class="empty-state"><div class="empty-icon">❌</div><p>${e.message}</p></div>`;
+    }
+  }
+
+  function openOfferModal() { document.getElementById("offer-modal").classList.add("open"); }
+  function closeOfferModal() { document.getElementById("offer-modal").classList.remove("open"); }
+
+  async function saveOffer() {
+    const code     = document.getElementById("offer-code").value.trim().toUpperCase();
+    const discount = document.getElementById("offer-discount").value.trim();
+    const min_val  = document.getElementById("offer-min").value.trim() || "0";
+    const max_disc = document.getElementById("offer-max").value.trim();
+
+    if (!code)     { showToast("Enter offer code",   "error"); return; }
+    if (!discount) { showToast("Enter discount %",   "error"); return; }
+
+    showSpinner("spinner");
+    try {
+      await apiFetch("POST", "/api/admin/offers", {
+        code,
+        discount_percent: parseFloat(discount),
+        min_order_value:  parseFloat(min_val),
+        max_discount:     max_disc ? parseFloat(max_disc) : null,
+      }, USER);
+      showToast(`Offer "${code}" created!`);
+      closeOfferModal();
+      document.getElementById("offer-code").value     = "";
+      document.getElementById("offer-discount").value = "";
+      document.getElementById("offer-min").value      = "0";
+      document.getElementById("offer-max").value      = "";
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+    hideSpinner("spinner");
+  }
+
+  function escHtml(str) {
+    if (!str) return "";
+    return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>
