@@ -8,9 +8,9 @@ A full-stack, role-based food delivery web application built with **Python FastA
 
 | Name | Role in Project |
 |------|----------------|
-| **Lakshya Mittal** | Backend — Architecture, Database Design, Auth, Admin API |
-| **Avi Khandelwal** | Backend — Business Logic, All Role Routers, Order System |
-| **Prince Jain** | Frontend — Delivery Dashboard, Integration Testing |
+| **Lakshya Mittal** | Developer - Backend |
+| **Avi Khandelwal** | Developer - Backend |
+| **Prince Jain** | Developer - database |
 | **Ishita Soni** | Frontend — Customer Dashboard, Integration Testing |
 
 ---
